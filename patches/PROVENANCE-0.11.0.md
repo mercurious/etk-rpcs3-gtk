@@ -4,6 +4,9 @@
 **upstream `RPCS3/rpcs3` @ `b19cedaaff84abc12afc6a27b58a16d370d55156`** (2026-10-29). Apply exactly one.
 Self-identifies as `GTK Edition v0.11.0 (rpcs3-b19cedaaf)`.
 
+> 2026-12-02: upstream rewrote master's history after `62d32ab45`; `b19cedaaf` is off every upstream
+> ref. The successor is 0.12.0 on `fecb84e14` (same tree), PROVENANCE-0.12.0.md.
+
 | | base | lineage |
 |---|---|---|
 | 0.6–0.8.x | `a1deb2921` (v0.0.41-19638) | upstream RPCS3 |

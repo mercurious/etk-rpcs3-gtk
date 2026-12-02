@@ -82,14 +82,26 @@ fi
 
 # The patch's base lineage, from the literal it adds (empty for pre-0.9 patches,
 # which carry no "(lineage-sha)" suffix).
-LINEAGE=$(grep -E '^\+.*GTK Edition v[0-9]' "$PATCH" 2>/dev/null | grep -oE '\((armsx3|rpcs3)-[0-9a-f]+\)' | tail -1 | sed -E 's/^\(([a-z0-9]+)-.*/\1/')
-[ -n "$LINEAGE" ] && echo "== lineage: $LINEAGE =="
+BASE=$(grep -E '^\+.*GTK Edition v[0-9]' "$PATCH" 2>/dev/null | grep -oE '\((armsx3|rpcs3)-[0-9a-f]+\)' | tail -1 | tr -d '()')
+LINEAGE=${BASE%%-*}
+[ -n "$LINEAGE" ] && echo "== lineage: $LINEAGE (base $BASE) =="
+
+# Bases no node can fetch any more. Upstream RPCS3 rewrote master's history after
+# 62d32ab45 (2026-06-04): b19cedaaf is off every ref, and fecb84e14 carries the
+# byte-identical tree (re-pinned 2026-12-02). A patch whose literal still names a
+# retired base would mint a core that claims a base the forge cannot provision.
+RETIRED_BASES="rpcs3-b19cedaaf"
 
 # marker_applies LANE: a marker without a lineage applies to every patch; one with a
 # lineage only to patches on that base.
 marker_applies() { [ -z "$1" ] || [ "$1" = "$LINEAGE" ]; }
 
 fail=0
+if [ -n "$BASE" ]; then
+    case " $RETIRED_BASES " in
+        *" $BASE "*) echo "  RETIRED base $BASE — upstream history rewritten; re-pin (rpcs3-b19cedaaf -> rpcs3-fecb84e14)"; fail=1 ;;
+    esac
+fi
 echo "== markers in $(basename "$PATCH") =="
 for entry in "${MARKERS[@]}"; do
     IFS='|' read -r marker since desc lane <<< "$entry"
