@@ -59,7 +59,7 @@ MARKERS=(
     "m_socket_ino|0.10.0|PINE socket unlink-race fix (inode guard)"
     "GTK_AUDIO_CONCEAL|0.10.2|cellAudio untouched-period concealment (the sub-native-fps crunch)"
     "conc=%llu|0.10.2|concealed-period counter -> rpcs3_audio_stat"
-    "GTK_ROLLING_START|0.12.0|Rolling start (opt-in) -- submit every N draws so the GPU starts mid-frame (GT5P +12-14% fps)"
+    "GTK_ROLLING_START|0.12.0|Rolling start -- submit every N draws so the GPU starts mid-frame (GT5P +12-14% fps)"
 )
 
 # Markers that must ALSO survive into the shipped binary (literal strings in the

@@ -33,19 +33,22 @@ Parent: `etk-rpcs3-gtk-edition-0.11.0-dev.patch`. Two changes:
 2. `rpcs3/Emu/RSX/VK/VKDraw.cpp`, **Rolling start** (`GTK_ROLLING_START`): at the end of
    `VKGSRender::end()`, submit the primary command buffer every N draws (`flush_command_queue()`,
    the call `scaled_image_from_memory` already makes mid-frame), skipped while flushing or
-   uninterruptible. **Opt-in:** unset or `GTK_ROLLING_START=0` = stock behaviour; `=100` is the
-   measured setting. Read once at the first draw and logged (`GTK_ROLLING_START: submit every N
-   draws`). Why: the VK backend
+   uninterruptible. **On by default:** unset = every 100 draws (the measured setting),
+   `GTK_ROLLING_START=0` = stock behaviour, `=N` = every N draws. Read once at the first draw and
+   logged (`GTK_ROLLING_START: submit every N draws`). Why: the VK backend
    submits only at sync points, so GT5P reaches the GPU in about 5 batches a frame; the GPU
    idles while RSX records, and the game thread then spins in `imp_flush` until the GPU catches
-   up. Evidence (car12, GT5P BCUS98158, hunt core m04 = the same hunk behind a runtime switch):
+   up. Evidence (car12, hunt core m04 = the same hunk behind a runtime switch): GT5P BCUS98158
    whole saved replays ABBA, Daytona 20.4 → 22.9 fps, High Speed Ring 17.6 → 20.0 (+12–14%),
-   game-thread stall 0.21–0.30 → 0.09–0.16 s/s (etk dossier
-   `SessionHandoff_20261203_ElasticityAndJitMapHunt.md` §9, §11).
-   **Why off by default (freeze gate, 2026-12-04, §13 of that dossier):** pooled over 91 replay
-   minutes, recovered GPU hangs ran 58/h on vs 30/h off, and the on arm had an emulation stop
-   (FIFO desync → anti-lock stage 2). The off arm had one too, so the stop is not proven to be
-   the patch's, but the gate decided in advance that an on-arm stop keeps it off by default.
+   game-thread stall 0.21–0.30 → 0.09–0.16 s/s; live, driven by the operator: GT5P Fuji
+   25.5 → 28.8 fps, GT HD Concept 46.5 → 49.8, GT6 11.9 → 12.7 (etk dossier
+   `SessionHandoff_20261203_ElasticityAndJitMapHunt.md` §9, §11, §14, §15).
+   **Default-on is the operator's call (2026-12-04), overruling the freeze gate's pre-set rule
+   (§13: one on-arm emulation stop → off by default).** The record behind it: emulation stops
+   on this car came with it off as well (3 off-arm, 2 on-arm; one on-arm stop, GT5, had no GPU
+   fault at all), the share of play frozen was lower with it on (replays 0.9% vs 2.1%, Fuji 1.3%
+   vs 2.8%), and it was never slower on any title measured. Open risk: on replays, recovered GPU
+   hangs ran 58/h on vs 30/h off (live: Fuji 24/h on vs 51/h off). Not run on any non-GT title.
 
 Component verdicts otherwise: PROVENANCE-0.11.0.md, unchanged.
 
