@@ -24,14 +24,34 @@ month's core, for regression.
 
 ## Delta from 0.11.0
 
-Parent: `etk-rpcs3-gtk-edition-0.11.0-dev.patch`. Only `rpcs3/rpcs3_version.cpp` changes:
-the self-identify literal `v0.11.0 (rpcs3-b19cedaaf)` → `v0.12.0 (rpcs3-fecb84e14)`, plus two
-comment lines that say why (hunk `+50,19` → `+50,21`). No other version literal exists in the
-patch. Component verdicts: PROVENANCE-0.11.0.md, unchanged.
+Parent: `etk-rpcs3-gtk-edition-0.11.0-dev.patch`. Two changes:
 
-Proof: `git apply --check` passes on a clean `fecb84e14` worktree. The 0.12.0 tree on
-`fecb84e14` and the 0.11.0 tree on `b19cedaaf` differ in `rpcs3_version.cpp` only, and only in
-those lines.
+1. `rpcs3/rpcs3_version.cpp`: the self-identify literal `v0.11.0 (rpcs3-b19cedaaf)` →
+   `v0.12.0 (rpcs3-fecb84e14)`, plus two comment lines that say why (hunk `+50,19` → `+50,21`).
+   No other version literal exists in the patch. (That file's `index` line was stale in the
+   first 0.12.0 patch; regenerated with `git diff`, the hunks are unchanged.)
+2. `rpcs3/Emu/RSX/VK/VKDraw.cpp`, **Rolling start** (`GTK_ROLLING_START`): at the end of
+   `VKGSRender::end()`, submit the primary command buffer every N draws (`flush_command_queue()`,
+   the call `scaled_image_from_memory` already makes mid-frame), skipped while flushing or
+   uninterruptible. **Opt-in:** unset or `GTK_ROLLING_START=0` = stock behaviour; `=100` is the
+   measured setting. Read once at the first draw and logged (`GTK_ROLLING_START: submit every N
+   draws`). Why: the VK backend
+   submits only at sync points, so GT5P reaches the GPU in about 5 batches a frame; the GPU
+   idles while RSX records, and the game thread then spins in `imp_flush` until the GPU catches
+   up. Evidence (car12, GT5P BCUS98158, hunt core m04 = the same hunk behind a runtime switch):
+   whole saved replays ABBA, Daytona 20.4 → 22.9 fps, High Speed Ring 17.6 → 20.0 (+12–14%),
+   game-thread stall 0.21–0.30 → 0.09–0.16 s/s (etk dossier
+   `SessionHandoff_20261203_ElasticityAndJitMapHunt.md` §9, §11).
+   **Why off by default (freeze gate, 2026-12-04, §13 of that dossier):** pooled over 91 replay
+   minutes, recovered GPU hangs ran 58/h on vs 30/h off, and the on arm had an emulation stop
+   (FIFO desync → anti-lock stage 2). The off arm had one too, so the stop is not proven to be
+   the patch's, but the gate decided in advance that an on-arm stop keeps it off by default.
+
+Component verdicts otherwise: PROVENANCE-0.11.0.md, unchanged.
+
+Proof: `git apply --check` passes on a clean `fecb84e14` worktree. Without `VKDraw.cpp`, the
+0.12.0 tree on `fecb84e14` and the 0.11.0 tree on `b19cedaaf` differ in `rpcs3_version.cpp`
+only, and only in those lines.
 
 ## Gates
 

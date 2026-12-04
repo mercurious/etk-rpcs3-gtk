@@ -1511,6 +1511,57 @@ index 6b016582b..6be122503 100644
  		std::deque<frame_time_t> frame_times;
  		u32 prevent_preempt_increase_tickets = 0;
  		u64 preempt_fail_old_preempt_count = 0;
+diff --git a/rpcs3/Emu/RSX/VK/VKDraw.cpp b/rpcs3/Emu/RSX/VK/VKDraw.cpp
+index 21e035935..bd3043db3 100644
+--- a/rpcs3/Emu/RSX/VK/VKDraw.cpp
++++ b/rpcs3/Emu/RSX/VK/VKDraw.cpp
+@@ -8,6 +8,7 @@
+ #include "vkutils/buffer_object.h"
+ #include "vkutils/chip_class.h"
+ #include <vulkan/vulkan_core.h>
++#include <cstdlib>
+ 
+ #include "Emu/RSX/NV47/HW/context_accessors.define.h"
+ 
+@@ -1424,4 +1425,38 @@ void VKGSRender::end()
+ 	m_rtts.on_write(m_framebuffer_layout.color_write_enabled, m_framebuffer_layout.zeta_write_enabled);
+ 
+ 	rsx::thread::end();
++
++	// GTK Edition: GTK_ROLLING_START ("Rolling start"). This backend submits the primary CB only at sync points
++	// (flip, flush requests, blits with DMA): GT5P reaches the GPU in ~5 batches of up to ~700 draws a frame, so
++	// the GPU idles while RSX records and the PPU then spins in imp_flush waiting for it to catch up. Submitting
++	// every N draws lets the GPU start while the frame is still being recorded (GT5P race replays: +12-14% fps).
++	// Opt-in: GTK_ROLLING_START=N submits every N draws (100 measured); unset or 0 = stock behaviour. Off by default
++	// because GPU hangcheck recoveries ran ~2x as often with it on and the ETK gate saw an emulation stop on that arm.
++	// Read once; RSX thread only.
++	static const u32 s_rolling_every = []
++	{
++		const char* e = std::getenv("GTK_ROLLING_START");
++		const u32 every = e ? static_cast<u32>(std::strtoul(e, nullptr, 10)) : 0;
++		rsx_log.notice("GTK_ROLLING_START: submit every %u draws (0 = off)", every);
++		return every;
++	}();
++	static vk::command_buffer_chunk* s_rolling_cb = nullptr;
++	static u32 s_rolling_draws = 0;
++
++	if (!s_rolling_every)
++	{
++		return;
++	}
++
++	if (m_current_command_buffer != s_rolling_cb)
++	{
++		s_rolling_cb = m_current_command_buffer;
++		s_rolling_draws = 0;
++	}
++
++	if (++s_rolling_draws >= s_rolling_every &&
++		!(m_queue_status & flush_queue_state::flushing) && !vk::is_uninterruptible())
++	{
++		flush_command_queue();
++	}
+ }
 diff --git a/rpcs3/Emu/RSX/VK/VKGSRender.cpp b/rpcs3/Emu/RSX/VK/VKGSRender.cpp
 index b483cfa25..dc07ae6bc 100644
 --- a/rpcs3/Emu/RSX/VK/VKGSRender.cpp
@@ -4053,7 +4104,7 @@ index 78154f639..afbf560f4 100644
  		}
  	}
 diff --git a/rpcs3/rpcs3_version.cpp b/rpcs3/rpcs3_version.cpp
-index 54f6cf3f7..a832af3e3 100644
+index 54f6cf3f7..3b89a72fa 100644
 --- a/rpcs3/rpcs3_version.cpp
 +++ b/rpcs3/rpcs3_version.cpp
 @@ -50,6 +50,21 @@ namespace rpcs3
