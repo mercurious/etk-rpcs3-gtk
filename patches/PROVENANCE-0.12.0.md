@@ -19,8 +19,9 @@ Upstream rewrote master's history after `62d32ab45` (2026-06-04, "Update SDL to 
 `ab71fe46688eaa8e4ea1ee534c461511fd811eba`. "Why this base" is unchanged from
 PROVENANCE-0.11.0.md: the last commit before kd-11's RSX re-architecture.
 
-0.11.0 (minted 2026-11-03, forge run `20261103-210330`) stays in the 0.12.0 kit unchanged as last
-month's core, for regression.
+The 0.12.0 kit's second core is 0.10.1 (v0.11.0's published default, on ARMSX3), not 0.11.0 (minted
+2026-11-03, forge run `20261103-210330`, never published). Reason: Skate 3 (BLUS30464) on car12 ended
+in a panic exit in 7 of 7 sessions on 0.11.0/0.12.0, and in 0 of 6 on 0.10.1/0.10.2. Cause open.
 
 ## Delta from 0.11.0
 
@@ -30,12 +31,13 @@ Parent: `etk-rpcs3-gtk-edition-0.11.0-dev.patch`. Two changes:
    `v0.12.0 (rpcs3-fecb84e14)`, plus two comment lines that say why (hunk `+50,19` → `+50,21`).
    No other version literal exists in the patch. (That file's `index` line was stale in the
    first 0.12.0 patch; regenerated with `git diff`, the hunks are unchanged.)
-2. `rpcs3/Emu/RSX/VK/VKDraw.cpp`, **Rolling start** (`GTK_ROLLING_START`): at the end of
+2. `rpcs3/Emu/RSX/VK/VKDraw.cpp`, **Split Injection** (`GTK_SPLIT_INJECTION`; its working name until
+   2026-12-21 was Rolling start, `GTK_ROLLING_START`, the switch in mint `881ddb8e`): at the end of
    `VKGSRender::end()`, submit the primary command buffer every N draws (`flush_command_queue()`,
    the call `scaled_image_from_memory` already makes mid-frame), skipped while flushing or
    uninterruptible. **On by default:** unset = every 100 draws (the measured setting),
-   `GTK_ROLLING_START=0` = stock behaviour, `=N` = every N draws. Read once at the first draw and
-   logged (`GTK_ROLLING_START: submit every N draws`). Why: the VK backend
+   `GTK_SPLIT_INJECTION=0` = stock behaviour, `=N` = every N draws. Read once at the first draw and
+   logged (`GTK_SPLIT_INJECTION: submit every N draws`). Why: the VK backend
    submits only at sync points, so GT5P reaches the GPU in about 5 batches a frame; the GPU
    idles while RSX records, and the game thread then spins in `imp_flush` until the GPU catches
    up. Evidence (car12, hunt core m04 = the same hunk behind a runtime switch): GT5P BCUS98158
